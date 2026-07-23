@@ -19,7 +19,14 @@ export class SmartMoneyWatcher {
   constructor(
     private registry: WalletRegistry,
     private seen: SeenStore,
-    private options: { demo?: boolean; deliverTelegram?: boolean } = {}
+    private options: {
+      demo?: boolean;
+      deliverTelegram?: boolean;
+      /** Extra addresses to poll (e.g. buyer wallets). Defaults to registry watched. */
+      watchAddresses?: string[];
+      /** Custom delivery hook (multi-chat routing). */
+      onAlert?: (alert: WatchAlert) => Promise<void>;
+    } = {}
   ) {
     this.loadFeedback();
   }
@@ -37,6 +44,10 @@ export class SmartMoneyWatcher {
 
   private persistFeedback(): void {
     fs.writeFileSync(config.feedbackPath, JSON.stringify(this.feedback, null, 2) + '\n', 'utf8');
+  }
+
+  public setWatchAddresses(addresses: string[]): void {
+    this.options.watchAddresses = addresses;
   }
 
   isStale(): boolean {
@@ -123,7 +134,10 @@ export class SmartMoneyWatcher {
 
   async pollOnce(): Promise<WatchAlert[]> {
     try {
-      const watched = this.registry.watchedAddresses();
+      const watched =
+        this.options.watchAddresses && this.options.watchAddresses.length
+          ? this.options.watchAddresses
+          : this.registry.watchedAddresses();
       const transfers = this.options.demo
         ? buildDemoTransfers()
         : await fetchWatchedTransfers(watched);
@@ -147,7 +161,9 @@ export class SmartMoneyWatcher {
           continue;
         }
         fresh.push(alert);
-        if (this.options.deliverTelegram !== false) {
+        if (this.options.onAlert) {
+          await this.options.onAlert(alert);
+        } else if (this.options.deliverTelegram !== false) {
           await sendTelegramAlert(alert);
         }
         // eslint-disable-next-line no-console

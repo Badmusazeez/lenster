@@ -1,21 +1,29 @@
 import path from 'path';
 import fs from 'fs';
 import { config } from './config';
+import { runProject } from './project';
 import { WalletRegistry } from './registry/wallets';
 import { SeenStore } from './store/seen';
 import { SmartMoneyWatcher } from './watcher/poller';
 
 function printHelp(): void {
   // eslint-disable-next-line no-console
-  console.log(`AI Wallet Watcher
+  console.log(`AI Wallet Watcher — project commands
 
-Usage:
-  yarn demo                 Run one demo poll with fixture transfers + AI explanations
-  yarn watch                Poll live chain transfers for watched wallets
-  yarn server               Start HTTP API for traders/funds/alpha groups
-  yarn tsx src/index.ts list
+  yarn demo      One-shot fixture alerts (no keys)
+  yarn project   Full product: Telegram /add + chain watcher
+  yarn watch     Live poller only (single TELEGRAM_CHAT_ID)
+  yarn server    HTTP API
+  yarn bot       Alias of yarn project
 
-Env: copy .env.example to .env
+Buyer flow in Telegram:
+  /start
+  /add 0x... vc My fund wallet
+  /list
+  /plans
+
+You provide the starter pack (data/wallets.json).
+Buyers add their own wallets in the bot.
 `);
 }
 
@@ -44,7 +52,6 @@ async function main(): Promise<void> {
   }
 
   if (command === 'demo') {
-    // Ephemeral state so each demo run re-emits fixture alerts
     const demoStatePath = path.resolve(__dirname, '../data/state.demo.json');
     if (fs.existsSync(demoStatePath)) {
       fs.unlinkSync(demoStatePath);
@@ -55,6 +62,11 @@ async function main(): Promise<void> {
       deliverTelegram: Boolean(config.telegramBotToken)
     });
     await watcher.runLoop();
+    return;
+  }
+
+  if (command === 'project' || command === 'bot') {
+    await runProject({ demo: config.mode === 'demo' });
     return;
   }
 

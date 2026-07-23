@@ -10,6 +10,8 @@
     "start": "node dist/index.js watch",
     "watch": "tsx src/index.ts watch",
     "demo": "tsx src/index.ts demo",
+    "project": "tsx src/index.ts project",
+    "bot": "tsx src/index.ts bot",
     "server": "tsx src/server.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "tsx --test src/**/*.test.ts",

@@ -41,7 +41,8 @@ function normalizeWallet(wallet: Partial<LabeledWallet> & { address: string; lab
     labelConfidence: wallet.labelConfidence || 'unverified',
     evidence: defaultEvidence(wallet),
     counterpartyRole: wallet.counterpartyRole,
-    deprecated: wallet.deprecated === true
+    deprecated: wallet.deprecated === true,
+    pack: wallet.pack
   };
 }
 

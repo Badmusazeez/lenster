@@ -46,5 +46,7 @@ export const config = {
   overridesPath:
     process.env.OVERRIDES_PATH || path.resolve(__dirname, '../data/overrides.json'),
   feedbackPath:
-    process.env.FEEDBACK_PATH || path.resolve(__dirname, '../data/feedback.json')
+    process.env.FEEDBACK_PATH || path.resolve(__dirname, '../data/feedback.json'),
+  workspacesDir:
+    process.env.WORKSPACES_DIR || path.resolve(__dirname, '../data/workspaces')
 };

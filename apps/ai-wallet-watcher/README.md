@@ -44,10 +44,13 @@ yarn install
 cp .env.example .env
 
 yarn demo                 # offline fixtures — no keys required
-yarn watch                # live ETH polling
+yarn project              # full product: Telegram /add + watcher
+yarn watch                # live ETH polling only
 WATCHER_MODE=demo yarn server
 ```
 
+See **[PROJECT.md](./PROJECT.md)** for the simple operating model:
+you ship a starter pack; buyers `/add` their own wallets in Telegram.
 ## API
 
 | Method | Path | Description |

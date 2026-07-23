@@ -12,6 +12,8 @@ export type LabelConfidence = 'verified' | 'probable' | 'unverified';
 
 export type DataSource = 'rpc' | 'etherscan' | 'demo' | 'merged';
 
+export type PlanId = 'scout' | 'desk' | 'fund';
+
 export interface LabelEvidence {
   source: string;
   lastVerifiedAt: string;
@@ -34,6 +36,19 @@ export interface LabeledWallet {
   counterpartyRole?: CounterpartyRole;
   /** Soft-deprecate stale labels without deleting history. */
   deprecated?: boolean;
+  /** starter = your curated pack; user = buyer-added. */
+  pack?: 'starter' | 'user';
+}
+
+export interface Workspace {
+  chatId: string;
+  name: string;
+  planId: PlanId;
+  /** Include the curated starter pack in this workspace's watch set. */
+  includeStarterPack: boolean;
+  wallets: LabeledWallet[];
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface EntityCluster {
@@ -103,8 +118,6 @@ export interface WatchAlert {
   explorerUrl: string;
   disclaimer: string;
 }
-
-export type PlanId = 'scout' | 'desk' | 'fund';
 
 export interface SubscriptionPlan {
   id: PlanId;
