@@ -33,6 +33,7 @@ yarn-error.log*
 # ai-wallet-watcher runtime state
 apps/ai-wallet-watcher/data/state.json
 apps/ai-wallet-watcher/data/state.*.json
+apps/ai-wallet-watcher/dist/
 
 # turbo
 .turbo
