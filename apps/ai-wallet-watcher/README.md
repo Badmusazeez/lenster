@@ -1,29 +1,40 @@
-# AI Wallet Watcher
+# AI Wallet Watcher for Smart Money
 
-Smart-money wallet intelligence for **traders**, **funds**, and **alpha groups**.
+**Positioning:** Explain smart-money flow before the narrative forms.  
+**Not** trade signals, investment advice, custody, or copy-trading.
 
-Tracks labeled wallets and uses AI (or a strong heuristic fallback) to explain **why funds moved** and estimate **likely market impact**.
+Market intelligence for **traders**, **funds**, and **alpha groups**.
 
 ## Tracks
 
-| Category | Examples |
-|----------|----------|
-| `vc` | Fund / investor wallets |
+| Category | What we watch |
+|----------|----------------|
+| `vc` | Investor / fund wallets |
 | `market_maker` | MM / OTC inventory |
-| `foundation` | Treasuries / protocol ops |
-| `whale` | Large holders / exchange clusters |
+| `foundation` | Protocol treasuries / ops |
+| `whale` | Large holders + exchange-linked clusters |
 | `team_vesting` | Unlock / vesting escrow |
 
-## What you get
+Counterparties are labeled too (`cex`, `dex`, `router`, `aggregator`, `bridge`) because **intent depends on destination**.
 
-1. Watchlist of labeled smart-money wallets  
-2. Live (or demo) transfer detection on Ethereum  
-3. AI explanation: intent + why + caveats  
-4. Impact score (1–100), horizon, direction bias, likely effects  
-5. Telegram alerts for desks / alpha groups  
-6. HTTP API for dashboards and bots  
+## Architecture
 
-This is **market intelligence software**, not trade signals or investment advice.
+```
+wallets.json + entities.json
+        │
+        ▼
+ WalletRegistry (confidence, evidence, clusters, overrides, review queue)
+        │
+ RPC + Etherscan (dual ingest, sources[]) / demo fixtures
+        │
+        ▼
+ SmartMoneyWatcher (dedupe, notional filter, confidence gate, stale watchdog)
+        │
+        ├─► AI explainer (LLM or heuristic-v1)
+        ├─► Impact model (score, horizon, bias, confidence, effects)
+        ├─► Telegram alerts
+        └─► HTTP API (/alerts, /pricing, /risks, /pilot, /feedback)
+```
 
 ## Quick start
 
@@ -32,103 +43,93 @@ cd apps/ai-wallet-watcher
 yarn install
 cp .env.example .env
 
-# One-shot fixture run (no RPC / OpenAI required)
-yarn demo
-
-# Live poller (needs ETH_RPC_URL; optional Etherscan + OpenAI + Telegram)
-yarn watch
-
-# HTTP API on :8787
+yarn demo                 # offline fixtures — no keys required
+yarn watch                # live ETH polling
 WATCHER_MODE=demo yarn server
 ```
 
-### Demo output
-
-`yarn demo` prints alerts like:
-
-- VC → exchange USDC transfer → `cex_deposit`, bearish bias  
-- Vesting unlock → `vesting_unlock`  
-- MM → aggregator → `dex_swap` / inventory narrative  
-
-### API
+## API
 
 | Method | Path | Description |
 |--------|------|-------------|
-| GET | `/health` | Status |
-| GET | `/wallets?watchOnly=1` | Labeled wallets |
-| POST | `/wallets` | Add/update wallet label |
+| GET | `/health` | Status + stale-data watchdog + alert precision |
+| GET | `/wallets` | Labeled wallets (`watchOnly`, `category`, `minConfidence`) |
+| POST | `/wallets` | Add/update label (requires evidence fields in production) |
+| POST | `/wallets/override` | Workspace label override |
+| GET | `/entities` | Entity clusters |
 | GET | `/alerts` | Recent AI alerts |
-| POST | `/poll` | Force a poll cycle |
+| POST | `/poll` | Force poll |
+| POST | `/feedback` | Mark alert useful/noise (precision metric) |
+| GET/POST | `/labels/review` | Human review queue |
+| POST | `/labels/audit` | Soft-deprecate stale labels |
+| GET | `/pricing` | Scout $30 / Desk $99 / Fund $200 |
+| GET | `/risks` | Data quality + labeling risk register |
+| GET | `/pilot` | 14-day pilot script for first 3 subscribers |
 
-Example add wallet:
+## Wallet taxonomy (label confidence + evidence)
 
-```bash
-curl -X POST http://localhost:8787/wallets \
-  -H 'content-type: application/json' \
-  -d '{
-    "address":"0x...",
-    "label":"Paradigm ops",
-    "category":"vc",
-    "tags":["vc","fund"],
-    "watch":true
-  }'
+Every wallet includes:
+
+```json
+{
+  "address": "0x...",
+  "label": "Wintermute Trading",
+  "category": "market_maker",
+  "entityId": "entity-wintermute",
+  "labelConfidence": "verified",
+  "evidence": {
+    "source": "public-disclosures",
+    "lastVerifiedAt": "2026-06-01",
+    "notes": "Re-verify periodically"
+  },
+  "tags": ["mm", "otc"],
+  "watch": true
+}
 ```
 
-## Configuration
+Confidence levels: `verified` | `probable` | `unverified`.  
+Alerts use **likely / reportedly / labeled as** — never certainty.
 
-Copy `.env.example`:
+## Risks & mitigations
 
-- `ETH_RPC_URL` — Alchemy / Infura / public RPC  
-- `ETHERSCAN_API_KEY` — richer ERC-20 history  
-- `OPENAI_API_KEY` — better natural-language explanations (optional)  
-- `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID` — desk delivery  
-- `MIN_USD_ALERT` — notional filter (default `25000`)  
+See [`docs/RISKS.md`](./docs/RISKS.md) and `GET /risks`.
 
-Without `OPENAI_API_KEY`, the built-in **heuristic explainer** still classifies intent and impact.
+**Data quality:** dual ingestion + `sources[]`, min notional, confirmations, stale watchdog, priceConfidence, explorer links.  
+**Wallet labeling:** confidence scores, evidence, entity clusters, review queue, overrides, suppress/downgrade, stale audit.  
+**Legal/product:** hard non-goals — no signals, custody, copy trading, memecoin sniping.
 
-## Architecture
+## Pricing (SaaS)
 
-```
-wallets.json ──► WalletRegistry
-                      │
- eth RPC / Etherscan / demo fixtures
-                      │
-                      ▼
-               SmartMoneyWatcher
-                      │
-         ┌────────────┼────────────┐
-         ▼            ▼            ▼
-   AI explainer   Impact score   Telegram
-   (LLM or        + caveats      + /alerts API
-    heuristic)
-```
+| Plan | Price | Buyer | Limits |
+|------|-------|-------|--------|
+| **Scout** | **$30/mo** | Solo traders | 25 wallets, Telegram, basic AI |
+| **Desk** | **$99/mo** | Serious traders / small alpha groups | 150 wallets, shared chat, confidence visible |
+| **Fund** | **$200/mo** | Funds / prop / premium groups | 500 wallets, API, confidence filters, audit export |
 
-## Labels matter
+Copy: `GET /pricing?format=text` or [`docs/PRICING.md`](./docs/PRICING.md).
 
-Seed labels in `data/wallets.json` are **illustrative**. For production:
+## Pilot → first 3 paying subscribers
 
-1. Verify every address against your own research  
-2. Prefer entity clusters over single hot wallets  
-3. Tag counterparties (`cex`, `dex`, `router`, `vesting`) so intent classification improves  
-4. Log false positives — that dataset becomes your moat  
+See [`docs/PILOT.md`](./docs/PILOT.md) or `GET /pilot`.
 
-## Go-to-market (first paying users)
+1. 14-day Telegram-only pilot  
+2. Ask which alerts were useful vs noise  
+3. Convert to Scout / Desk / Fund  
 
-| Segment | Pitch | Starter price |
-|---------|-------|---------------|
-| Prop / OTC desk | Telegram alerts on VC/MM/unlock flow | $750–$2,500/mo |
-| Small fund | Custom watchlist + weekly cohort brief | $1,500–$5,000/mo |
-| Alpha group leader | Shared feed, no “buy now” CTA | $99–$499/seat |
+## Explicit non-goals
 
-Pilot script: 14-day read-only Telegram feed → convert on “which alerts stayed useful?”
+- No copy trading / mirror wallets  
+- No paid “guaranteed alpha” signal groups  
+- No memecoin sniping  
+- No custody or pooled funds  
+- No investment advice  
 
-## Roadmap
+## Moat (build this, not hype)
 
-- [ ] Multi-chain (Base, Arbitrum, Robinhood Chain when stable)  
-- [ ] Wallet graph hops (2–3 hop funding paths)  
-- [ ] Exchange overlay (join CEX inventory with on-chain exits)  
-- [ ] Prediction-market wallet cohorts  
-- [ ] SaaS auth + billing  
+1. Verified label corpus + evidence trail  
+2. False-positive / useful feedback history  
+3. Desk workflow embed (Telegram)  
+4. API reliability + stale-data honesty  
 
 ## License
 

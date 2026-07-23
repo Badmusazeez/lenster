@@ -1,5 +1,6 @@
 import path from 'path';
 import dotenv from 'dotenv';
+import type { LabelConfidence, PlanId } from './types';
 
 dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 dotenv.config({ path: path.resolve(__dirname, '../.env') });
@@ -18,6 +19,15 @@ export const config = {
   pollIntervalMs: num('POLL_INTERVAL_MS', 45_000),
   minUsdAlert: num('MIN_USD_ALERT', 25_000),
   chainId: num('CHAIN_ID', 1),
+  /** Prefer confirmed blocks to reduce reorg noise. */
+  minConfirmations: num('MIN_CONFIRMATIONS', 2),
+  /** Stale-data watchdog: mark unhealthy if no successful poll within this window. */
+  stalePollMs: num('STALE_POLL_MS', 5 * 60_000),
+  /** Suppress alerts when watched-wallet label confidence is below this (fund plan default). */
+  minLabelConfidence: (process.env.MIN_LABEL_CONFIDENCE || 'unverified') as LabelConfidence,
+  /** Downgrade (don't fully suppress) when confidence is only probable and plan filters are on. */
+  suppressUnverified: process.env.SUPPRESS_UNVERIFIED === '1',
+  planId: (process.env.PLAN_ID || 'desk') as PlanId,
   ethRpcUrl: process.env.ETH_RPC_URL || 'https://eth.llamarpc.com',
   etherscanApiKey: process.env.ETHERSCAN_API_KEY || '',
   etherscanBaseUrl: process.env.ETHERSCAN_BASE_URL || 'https://api.etherscan.io/api',
@@ -29,8 +39,12 @@ export const config = {
   port: num('PORT', 8787),
   host: process.env.HOST || '0.0.0.0',
   walletsPath:
-    process.env.WALLETS_PATH ||
-    path.resolve(__dirname, '../data/wallets.json'),
-  statePath:
-    process.env.STATE_PATH || path.resolve(__dirname, '../data/state.json')
+    process.env.WALLETS_PATH || path.resolve(__dirname, '../data/wallets.json'),
+  entitiesPath:
+    process.env.ENTITIES_PATH || path.resolve(__dirname, '../data/entities.json'),
+  statePath: process.env.STATE_PATH || path.resolve(__dirname, '../data/state.json'),
+  overridesPath:
+    process.env.OVERRIDES_PATH || path.resolve(__dirname, '../data/overrides.json'),
+  feedbackPath:
+    process.env.FEEDBACK_PATH || path.resolve(__dirname, '../data/feedback.json')
 };

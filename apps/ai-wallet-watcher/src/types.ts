@@ -5,6 +5,20 @@ export type WalletCategory =
   | 'whale'
   | 'team_vesting';
 
+/** Counterparty roles used for intent classification. */
+export type CounterpartyRole = 'cex' | 'dex' | 'router' | 'aggregator' | 'bridge' | 'unknown';
+
+export type LabelConfidence = 'verified' | 'probable' | 'unverified';
+
+export type DataSource = 'rpc' | 'etherscan' | 'demo' | 'merged';
+
+export interface LabelEvidence {
+  source: string;
+  lastVerifiedAt: string;
+  notes?: string;
+  url?: string;
+}
+
 export interface LabeledWallet {
   address: string;
   label: string;
@@ -12,6 +26,22 @@ export interface LabeledWallet {
   tags: string[];
   notes?: string;
   watch: boolean;
+  /** Entity cluster id — prefer clusters over single EOAs. */
+  entityId?: string;
+  labelConfidence: LabelConfidence;
+  evidence: LabelEvidence;
+  /** Optional explicit counterparty role override. */
+  counterpartyRole?: CounterpartyRole;
+  /** Soft-deprecate stale labels without deleting history. */
+  deprecated?: boolean;
+}
+
+export interface EntityCluster {
+  id: string;
+  name: string;
+  category: WalletCategory;
+  addresses: string[];
+  notes?: string;
 }
 
 export interface TransferEvent {
@@ -26,6 +56,10 @@ export interface TransferEvent {
   amount: number;
   amountUsd: number | null;
   chainId: number;
+  /** Dual-ingestion provenance for data-quality audits. */
+  sources: DataSource[];
+  priceConfidence: 'high' | 'low' | 'missing';
+  confirmations?: number;
   raw?: Record<string, unknown>;
 }
 
@@ -34,7 +68,7 @@ export type MoveIntent =
   | 'cex_withdrawal'
   | 'dex_swap'
   | 'otc_or_internal'
-  | 'treasury_diversify'
+  | 'treasury_ops'
   | 'vesting_unlock'
   | 'bridge_or_wrap'
   | 'unknown';
@@ -56,6 +90,8 @@ export interface AiExplanation {
   model: string;
 }
 
+export type AlertDeliveryStatus = 'delivered' | 'suppressed_low_label_confidence' | 'downgraded';
+
 export interface WatchAlert {
   id: string;
   createdAt: string;
@@ -63,4 +99,40 @@ export interface WatchAlert {
   watchedWallet: LabeledWallet;
   counterparty: LabeledWallet | null;
   explanation: AiExplanation;
+  deliveryStatus: AlertDeliveryStatus;
+  explorerUrl: string;
+  disclaimer: string;
+}
+
+export type PlanId = 'scout' | 'desk' | 'fund';
+
+export interface SubscriptionPlan {
+  id: PlanId;
+  name: string;
+  priceUsdPerMonth: number;
+  buyer: string;
+  maxWatchedWallets: number;
+  features: string[];
+  telegramChats: number;
+  apiAccess: boolean;
+  labelConfidenceFilter: boolean;
+  priorityPolling: boolean;
+  auditExport: boolean;
+}
+
+export interface LabelReviewItem {
+  id: string;
+  address: string;
+  suggestedLabel: string;
+  suggestedCategory: WalletCategory;
+  reason: string;
+  status: 'pending' | 'approved' | 'rejected';
+  createdAt: string;
+}
+
+export interface AlertFeedback {
+  alertId: string;
+  useful: boolean;
+  note?: string;
+  createdAt: string;
 }

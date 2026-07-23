@@ -8,7 +8,13 @@ const vc: LabeledWallet = {
   label: 'Example VC',
   category: 'vc',
   tags: ['vc'],
-  watch: true
+  watch: true,
+  labelConfidence: 'probable',
+  evidence: {
+    source: 'test',
+    lastVerifiedAt: '2026-07-01',
+    notes: 'unit test'
+  }
 };
 
 const cex: LabeledWallet = {
@@ -16,7 +22,13 @@ const cex: LabeledWallet = {
   label: 'Exchange wallet',
   category: 'whale',
   tags: ['cex', 'exchange'],
-  watch: true
+  watch: true,
+  labelConfidence: 'probable',
+  counterpartyRole: 'cex',
+  evidence: {
+    source: 'test',
+    lastVerifiedAt: '2026-07-01'
+  }
 };
 
 const transfer: TransferEvent = {
@@ -30,16 +42,19 @@ const transfer: TransferEvent = {
   tokenAddress: '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48',
   amount: 1_000_000,
   amountUsd: 1_000_000,
-  chainId: 1
+  chainId: 1,
+  sources: ['demo'],
+  priceConfidence: 'high'
 };
 
 describe('explainHeuristically', () => {
-  it('flags VC to CEX as deposit with bearish bias', () => {
+  it('flags VC to CEX as deposit with bearish bias and probabilistic copy', () => {
     const explanation = explainHeuristically(transfer, vc, cex);
     assert.equal(explanation.intent, 'cex_deposit');
     assert.equal(explanation.impact.directionBias, 'bearish');
     assert.ok(explanation.impact.score > 20);
-    assert.ok(explanation.summary.includes('Example VC'));
+    assert.ok(explanation.summary.toLowerCase().includes('reportedly'));
+    assert.ok(explanation.caveats.some((c) => c.includes('probable')));
   });
 
   it('flags vesting distribution', () => {
@@ -48,7 +63,9 @@ describe('explainHeuristically', () => {
       label: 'Team vesting',
       category: 'team_vesting',
       tags: ['vesting'],
-      watch: true
+      watch: true,
+      labelConfidence: 'unverified',
+      evidence: { source: 'demo', lastVerifiedAt: '2026-07-01' }
     };
     const unlock: TransferEvent = {
       ...transfer,
@@ -58,5 +75,26 @@ describe('explainHeuristically', () => {
     const explanation = explainHeuristically(unlock, vesting, null);
     assert.equal(explanation.intent, 'vesting_unlock');
     assert.equal(explanation.impact.directionBias, 'bearish');
+    assert.ok(explanation.impact.confidence < 0.7);
+  });
+
+  it('classifies foundation flow as treasury_ops', () => {
+    const foundation: LabeledWallet = {
+      address: '0x40b38765696e3d74d860c4c4cd6b6bb2942f3f8f',
+      label: 'Foundation',
+      category: 'foundation',
+      tags: ['treasury'],
+      watch: true,
+      labelConfidence: 'verified',
+      evidence: { source: 'test', lastVerifiedAt: '2026-07-01' }
+    };
+    const move: TransferEvent = {
+      ...transfer,
+      from: foundation.address,
+      to: '0x7a250d5630b4cf539739df2c5dacb4c659f2488d'
+    };
+    const explanation = explainHeuristically(move, foundation, null);
+    assert.equal(explanation.intent, 'treasury_ops');
+    assert.equal(explanation.impact.directionBias, 'neutral');
   });
 });

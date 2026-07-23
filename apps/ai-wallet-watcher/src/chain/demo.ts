@@ -14,7 +14,10 @@ export function buildDemoTransfers(now = Date.now()): TransferEvent[] {
       tokenAddress: '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48',
       amount: 2_500_000,
       amountUsd: 2_500_000,
-      chainId: 1
+      chainId: 1,
+      sources: ['demo'],
+      priceConfidence: 'high',
+      confirmations: 12
     },
     {
       id: 'demo-2',
@@ -27,7 +30,10 @@ export function buildDemoTransfers(now = Date.now()): TransferEvent[] {
       tokenAddress: 'native',
       amount: 850,
       amountUsd: 850 * 3200,
-      chainId: 1
+      chainId: 1,
+      sources: ['demo'],
+      priceConfidence: 'high',
+      confirmations: 12
     },
     {
       id: 'demo-3',
@@ -40,7 +46,10 @@ export function buildDemoTransfers(now = Date.now()): TransferEvent[] {
       tokenAddress: '0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2',
       amount: 420,
       amountUsd: 420 * 3200,
-      chainId: 1
+      chainId: 1,
+      sources: ['demo'],
+      priceConfidence: 'high',
+      confirmations: 12
     },
     {
       id: 'demo-4',
@@ -53,7 +62,10 @@ export function buildDemoTransfers(now = Date.now()): TransferEvent[] {
       tokenAddress: '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48',
       amount: 750_000,
       amountUsd: 750_000,
-      chainId: 1
+      chainId: 1,
+      sources: ['demo'],
+      priceConfidence: 'high',
+      confirmations: 12
     }
   ];
 }

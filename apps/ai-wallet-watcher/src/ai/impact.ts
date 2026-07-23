@@ -10,36 +10,49 @@ function usd(transfer: TransferEvent): number {
   return transfer.amountUsd ?? 0;
 }
 
-function classifyIntent(
+function counterpartyLooksLike(
+  counterparty: LabeledWallet | null,
+  roles: string[]
+): boolean {
+  if (!counterparty) {
+    return false;
+  }
+  if (counterparty.counterpartyRole && roles.includes(counterparty.counterpartyRole)) {
+    return true;
+  }
+  const tags = new Set(counterparty.tags || []);
+  return roles.some((role) => tags.has(role));
+}
+
+export function classifyIntent(
   watched: LabeledWallet,
   counterparty: LabeledWallet | null,
   transfer: TransferEvent
 ): MoveIntent {
-  const counterTags = new Set(counterparty?.tags || []);
   const watchedLeaving = transfer.from === watched.address;
 
   if (watched.category === 'team_vesting' && watchedLeaving) {
     return 'vesting_unlock';
   }
   if (watched.category === 'foundation' && watchedLeaving) {
-    if (counterTags.has('dex') || counterTags.has('router') || counterTags.has('aggregator')) {
-      return 'treasury_diversify';
-    }
-    return 'treasury_diversify';
+    return 'treasury_ops';
   }
-  if (counterTags.has('cex') || (counterparty?.category === 'whale' && counterTags.has('exchange'))) {
+  if (
+    counterpartyLooksLike(counterparty, ['cex', 'exchange']) ||
+    (counterparty?.category === 'whale' && counterpartyLooksLike(counterparty, ['cex', 'exchange']))
+  ) {
     return watchedLeaving ? 'cex_deposit' : 'cex_withdrawal';
   }
-  if (counterTags.has('dex') || counterTags.has('router') || counterTags.has('aggregator')) {
+  if (counterpartyLooksLike(counterparty, ['dex', 'router', 'aggregator'])) {
     return 'dex_swap';
   }
   if (watched.category === 'market_maker') {
-    return counterTags.has('dex') || counterTags.has('aggregator') ? 'dex_swap' : 'otc_or_internal';
+    return counterpartyLooksLike(counterparty, ['dex', 'aggregator'])
+      ? 'dex_swap'
+      : 'otc_or_internal';
   }
-  if (transfer.tokenSymbol === 'WETH' || transfer.tokenAddress !== 'native') {
-    if (counterTags.has('bridge')) {
-      return 'bridge_or_wrap';
-    }
+  if (counterpartyLooksLike(counterparty, ['bridge'])) {
+    return 'bridge_or_wrap';
   }
   return 'unknown';
 }
@@ -50,7 +63,7 @@ function baseImpact(
   transfer: TransferEvent
 ): ImpactEstimate {
   const notional = usd(transfer);
-  let score = Math.min(100, Math.log10(Math.max(notional, 1)) * 18);
+  let score = Math.min(92, Math.log10(Math.max(notional, 1)) * 16);
   let directionBias: ImpactEstimate['directionBias'] = 'neutral';
   let horizon: ImpactEstimate['horizon'] = 'hours';
   const likelyEffects: string[] = [];
@@ -59,39 +72,39 @@ function baseImpact(
     case 'cex_deposit':
       directionBias = 'bearish';
       horizon = 'hours';
-      score += watched.category === 'vc' || watched.category === 'whale' ? 12 : 6;
-      likelyEffects.push('Possible sell pressure if coins hit spot/perp inventory');
-      likelyEffects.push('Short-term volatility around venue books');
+      score += watched.category === 'vc' || watched.category === 'whale' ? 10 : 5;
+      likelyEffects.push('Possible sell pressure if coins enter spot/perp inventory');
+      likelyEffects.push('Short-term volatility around venue books is plausible');
       break;
     case 'cex_withdrawal':
       directionBias = 'bullish';
       horizon = 'hours';
-      score += 8;
-      likelyEffects.push('Coins leaving exchange may reduce immediate sell inventory');
+      score += 7;
+      likelyEffects.push('Coins leaving exchange may reduce immediate sellable inventory');
       break;
     case 'dex_swap':
       directionBias = 'mixed';
       horizon = 'minutes';
-      score += watched.category === 'market_maker' ? 4 : 10;
-      likelyEffects.push('Immediate pool impact / slippage footprint');
+      score += watched.category === 'market_maker' ? 3 : 8;
+      likelyEffects.push('Immediate pool impact / slippage footprint is likely');
       break;
     case 'vesting_unlock':
       directionBias = 'bearish';
       horizon = 'days';
-      score += 15;
-      likelyEffects.push('Unlock overhang narrative; watch for staged distribution');
+      score += 12;
+      likelyEffects.push('Unlock overhang narrative may develop over hours to days');
       break;
-    case 'treasury_diversify':
+    case 'treasury_ops':
       directionBias = 'neutral';
       horizon = 'days';
-      score += 5;
-      likelyEffects.push('Foundation ops / grants / runway management more than directional bet');
+      score += 4;
+      likelyEffects.push('Likely foundation ops / grants / runway — not necessarily a directional bet');
       break;
     case 'otc_or_internal':
       directionBias = 'neutral';
       horizon = 'hours';
-      score += watched.category === 'market_maker' ? 3 : 7;
-      likelyEffects.push('May be inventory rebalance, not a public directional signal');
+      score += watched.category === 'market_maker' ? 2 : 6;
+      likelyEffects.push('May be inventory rebalance rather than a public directional signal');
       break;
     default:
       likelyEffects.push('Insufficient counterparty context for a strong directional read');
@@ -101,17 +114,27 @@ function baseImpact(
     likelyEffects.push('MM flow is often inventory/hedge driven — fade retail overreaction');
   }
   if (watched.category === 'vc') {
-    likelyEffects.push('VC moves can front-run narrative or mark secondary distribution');
+    likelyEffects.push('VC moves can mark distribution or narrative positioning — treat as probabilistic');
   }
 
-  const confidence =
-    intent === 'unknown' ? 0.35 : counterpartyConfidence(watched, intent, notional);
+  let confidence =
+    intent === 'unknown' ? 0.32 : counterpartyConfidence(watched, intent, notional);
+
+  if (watched.labelConfidence === 'unverified') {
+    confidence *= 0.7;
+  } else if (watched.labelConfidence === 'probable') {
+    confidence *= 0.88;
+  }
+  if (transfer.priceConfidence !== 'high') {
+    confidence *= 0.85;
+    likelyEffects.push('USD notional is approximate — price oracle confidence is limited');
+  }
 
   return {
     score: Math.max(1, Math.min(100, Math.round(score))),
     horizon,
     directionBias,
-    confidence: Number(confidence.toFixed(2)),
+    confidence: Number(Math.min(0.9, confidence).toFixed(2)),
     likelyEffects
   };
 }
@@ -121,17 +144,17 @@ function counterpartyConfidence(
   intent: MoveIntent,
   notional: number
 ): number {
-  let c = 0.55;
+  let c = 0.52;
   if (intent !== 'unknown') {
-    c += 0.15;
+    c += 0.14;
   }
   if (notional >= 1_000_000) {
-    c += 0.1;
+    c += 0.08;
   }
   if (['vc', 'team_vesting', 'foundation'].includes(watched.category)) {
-    c += 0.05;
+    c += 0.04;
   }
-  return Math.min(0.92, c);
+  return Math.min(0.9, c);
 }
 
 function heuristicWhy(
@@ -146,29 +169,41 @@ function heuristicWhy(
       ? `~$${Math.round(transfer.amountUsd).toLocaleString()}`
       : `${transfer.amount} ${transfer.tokenSymbol}`;
   const counterAddress = transfer.to === watched.address ? transfer.from : transfer.to;
-  const counterLabel = counterparty?.label || shorten(counterAddress);
+  const counterLabel = counterparty
+    ? `labeled as ${counterparty.label}`
+    : shorten(counterAddress);
 
-  const summary = `${watched.label} (${watched.category}) ${side} ${transfer.amount.toLocaleString()} ${transfer.tokenSymbol} (${notional}) ${side === 'sent' ? 'to' : 'from'} ${counterLabel}.`;
+  const summary = `Reportedly ${watched.label} (${watched.category}, ${watched.labelConfidence}) ${side} ${transfer.amount.toLocaleString()} ${transfer.tokenSymbol} (${notional}) ${side === 'sent' ? 'to' : 'from'} ${counterLabel}.`;
 
   const whyByIntent: Record<MoveIntent, string> = {
-    cex_deposit: `${watched.label} moved funds toward an exchange-linked wallet. That often precedes inventory sell pressure, though it can also be OTC settlement or custody reshuffle.`,
-    cex_withdrawal: `${watched.label} pulled funds away from exchange inventory. That can reduce immediate sellable float, but may also be cold storage or venue migration.`,
-    dex_swap: `Counterparty looks like a DEX/router/aggregator, so this is likely a swap, LP action, or routed trade rather than a simple transfer.`,
+    cex_deposit: `This looks like a move toward an exchange-linked wallet. That often precedes inventory sell pressure, though it can also be OTC settlement or custody reshuffle. Treat the directional read as probabilistic.`,
+    cex_withdrawal: `Funds appear to leave exchange inventory. That can reduce immediate sellable float, but may also be cold storage or venue migration.`,
+    dex_swap: `Counterparty is labeled as a DEX/router/aggregator, so this is likely a swap, LP action, or routed trade rather than a simple transfer.`,
     otc_or_internal: `Flow looks like MM/OTC or internal inventory movement. Directional market impact is usually lower than retail headlines imply.`,
-    treasury_diversify: `Foundation/treasury-style wallet moved capital — commonly grants, runway management, or diversification rather than a short-term trade.`,
-    vesting_unlock: `Vesting/team-linked wallet distributed tokens. Markets often price unlock overhang over hours to days, especially if size is large vs float.`,
+    treasury_ops: `A foundation/treasury-labeled wallet moved capital — commonly grants, runway management, or diversification rather than a short-term trade.`,
+    vesting_unlock: `A vesting/team-labeled wallet distributed tokens. Markets often price unlock overhang over hours to days when size is large vs float.`,
     bridge_or_wrap: `Token/path suggests wrapping or bridging. Impact is more about venue migration than spot conviction.`,
-    unknown: `Labeled smart-money wallet moved funds, but counterparty context is thin. Treat as a watch item until more hops confirm intent.`
+    unknown: `A labeled smart-money wallet moved funds, but counterparty context is thin. Treat as a watch item until more hops confirm intent.`
   };
+
+  const caveats = [
+    `Wallet label confidence is ${watched.labelConfidence} (source: ${watched.evidence.source}).`,
+    'Labels can be wrong, recycled, or outdated — verify before acting.',
+    'Not investment advice; impact scores are heuristic and probabilistic.',
+    'Single transfers rarely equal a full strategy.',
+    `Data sources: ${transfer.sources.join(', ') || 'unknown'}; priceConfidence=${transfer.priceConfidence}.`
+  ];
+
+  if (counterparty && counterparty.labelConfidence !== 'verified') {
+    caveats.push(
+      `Counterparty label is ${counterparty.labelConfidence} — destination interpretation may be wrong.`
+    );
+  }
 
   return {
     summary,
     whyMoved: whyByIntent[intent],
-    caveats: [
-      'Labels can be wrong or outdated — verify before trading.',
-      'Not investment advice; impact scores are heuristic.',
-      'Single transfers rarely equal full strategy.'
-    ]
+    caveats
   };
 }
 

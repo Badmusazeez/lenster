@@ -4,8 +4,15 @@
     "label": "Jump Trading (reported)",
     "category": "market_maker",
     "tags": ["mm", "cex-flow", "liquidity"],
-    "notes": "Example market-maker cluster often linked to Jump-related flow. Verify labels before production use.",
-    "watch": true
+    "notes": "Reportedly linked MM flow. Label confidence is probable — verify before production.",
+    "watch": true,
+    "entityId": "entity-jump-reported",
+    "labelConfidence": "probable",
+    "evidence": {
+      "source": "public-reports",
+      "lastVerifiedAt": "2026-01-15",
+      "notes": "Community/reported attribution; not internally verified."
+    }
   },
   {
     "address": "0x2b1ad6184a6b03eddc65ae326a101852aea9c9d6",
@@ -13,7 +20,14 @@
     "category": "market_maker",
     "tags": ["mm", "otc", "liquidity"],
     "notes": "Well-known MM. Useful for inventory and venue bridging alerts.",
-    "watch": true
+    "watch": true,
+    "entityId": "entity-wintermute",
+    "labelConfidence": "verified",
+    "evidence": {
+      "source": "public-disclosures",
+      "lastVerifiedAt": "2026-06-01",
+      "notes": "Widely attributed MM address; still re-verify periodically."
+    }
   },
   {
     "address": "0x47ac0fb4f2d84898e4d9e7b4dab3c24507a6d503",
@@ -21,15 +35,31 @@
     "category": "whale",
     "tags": ["cex", "whale", "exchange"],
     "notes": "Large exchange inventory wallet. Moves often signal deposits/withdrawals rather than directional conviction.",
-    "watch": true
+    "watch": true,
+    "entityId": "entity-binance-hot",
+    "labelConfidence": "probable",
+    "counterpartyRole": "cex",
+    "evidence": {
+      "source": "exchange-label-feeds",
+      "lastVerifiedAt": "2026-05-20",
+      "notes": "Exchange hot wallets churn — confidence decays without re-check."
+    }
   },
   {
     "address": "0xbe0eb53f46cd790cd13851d5eff43d12404d33e8",
     "label": "Binance 7",
     "category": "whale",
-    "tags": ["cex", "whale"],
+    "tags": ["cex", "whale", "exchange"],
     "notes": "Exchange cold/hot transition wallet — treat as operational flow.",
-    "watch": true
+    "watch": true,
+    "entityId": "entity-binance-hot",
+    "labelConfidence": "probable",
+    "counterpartyRole": "cex",
+    "evidence": {
+      "source": "exchange-label-feeds",
+      "lastVerifiedAt": "2026-05-20",
+      "notes": "Cluster member; prefer entity-level alerts over single-address dogma."
+    }
   },
   {
     "address": "0x5a52e96bacdabb82fd05763e253f7655d7b5e2f6",
@@ -37,15 +67,29 @@
     "category": "vc",
     "tags": ["vc", "investor"],
     "notes": "Illustrative VC-style wallet. Replace with your verified label set.",
-    "watch": true
+    "watch": true,
+    "entityId": "entity-a16z-example",
+    "labelConfidence": "unverified",
+    "evidence": {
+      "source": "demo-seed",
+      "lastVerifiedAt": "2026-07-01",
+      "notes": "Demo only — do not treat as a confirmed a16z wallet."
+    }
   },
   {
     "address": "0x7a250d5630b4cf539739df2c5dacb4c659f2488d",
     "label": "Uniswap V2 Router",
     "category": "foundation",
     "tags": ["protocol", "router", "dex"],
-    "notes": "Protocol router — not a foundation treasury, included to demo counterparty classification.",
-    "watch": false
+    "notes": "Protocol router — counterparty context, not a foundation treasury.",
+    "watch": false,
+    "labelConfidence": "verified",
+    "counterpartyRole": "router",
+    "evidence": {
+      "source": "contract-docs",
+      "lastVerifiedAt": "2026-07-01",
+      "url": "https://docs.uniswap.org/"
+    }
   },
   {
     "address": "0x1111111254eeb25477b68fb85ed929f73a960582",
@@ -53,7 +97,13 @@
     "category": "foundation",
     "tags": ["protocol", "aggregator"],
     "notes": "Aggregator contract used as counterparty context in explanations.",
-    "watch": false
+    "watch": false,
+    "labelConfidence": "verified",
+    "counterpartyRole": "aggregator",
+    "evidence": {
+      "source": "contract-docs",
+      "lastVerifiedAt": "2026-07-01"
+    }
   },
   {
     "address": "0xd8da6bf26964af9d7eed9e03e53415d37aa96045",
@@ -61,7 +111,13 @@
     "category": "whale",
     "tags": ["whale", "founder", "thought-leader"],
     "notes": "High-signal public whale. Useful for demo narratives.",
-    "watch": true
+    "watch": true,
+    "labelConfidence": "verified",
+    "evidence": {
+      "source": "ens-public",
+      "lastVerifiedAt": "2026-07-01",
+      "notes": "Public ENS association."
+    }
   },
   {
     "address": "0x72a53cdbbcc1b9efa39c834a540550e23463aacb",
@@ -69,7 +125,14 @@
     "category": "team_vesting",
     "tags": ["vesting", "unlock", "team"],
     "notes": "Placeholder vesting-style wallet. Swap for project-specific vesting contracts.",
-    "watch": true
+    "watch": true,
+    "entityId": "entity-example-vesting",
+    "labelConfidence": "unverified",
+    "evidence": {
+      "source": "demo-seed",
+      "lastVerifiedAt": "2026-07-01",
+      "notes": "Demo vesting escrow — replace before any paid pilot."
+    }
   },
   {
     "address": "0x40b38765696e3d74d860c4c4cd6b6bb2942f3f8f",
@@ -77,6 +140,13 @@
     "category": "foundation",
     "tags": ["treasury", "foundation", "grants"],
     "notes": "Placeholder foundation treasury for impact heuristics.",
-    "watch": true
+    "watch": true,
+    "entityId": "entity-example-foundation",
+    "labelConfidence": "unverified",
+    "evidence": {
+      "source": "demo-seed",
+      "lastVerifiedAt": "2026-07-01",
+      "notes": "Demo treasury — unverified."
+    }
   }
 ]

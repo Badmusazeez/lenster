@@ -18,12 +18,16 @@ const KNOWN_TOKENS: Record<string, { symbol: string; decimals: number }> = {
   '0x2260fac5e5542a773aa44fbcfedf7c193bc2c599': { symbol: 'WBTC', decimals: 8 }
 };
 
-function estimateUsd(symbol: string, amount: number): number | null {
+function estimateUsd(symbol: string, amount: number): {
+  amountUsd: number | null;
+  priceConfidence: TransferEvent['priceConfidence'];
+} {
   const px = STABLE_PRICES[symbol.toUpperCase()];
   if (!px) {
-    return null;
+    return { amountUsd: null, priceConfidence: 'missing' };
   }
-  return amount * px;
+  // Static demo oracle — mark low so alerts stay honest about data quality.
+  return { amountUsd: amount * px, priceConfidence: 'low' };
 }
 
 async function rpc<T>(method: string, params: unknown[]): Promise<T> {
@@ -57,6 +61,10 @@ export async function fetchNativeTransfers(
   const events: TransferEvent[] = [];
 
   for (let block = fromBlock; block <= latest; block++) {
+    const confirmations = latest - block;
+    if (confirmations < config.minConfirmations) {
+      continue;
+    }
     const blockHex = `0x${block.toString(16)}`;
     const raw = await rpc<{
       number: string;
@@ -87,6 +95,7 @@ export async function fetchNativeTransfers(
       if (amount <= 0) {
         continue;
       }
+      const priced = estimateUsd('ETH', amount);
       events.push({
         id: `${tx.hash}:native`,
         txHash: tx.hash,
@@ -97,8 +106,11 @@ export async function fetchNativeTransfers(
         tokenSymbol: 'ETH',
         tokenAddress: 'native',
         amount,
-        amountUsd: estimateUsd('ETH', amount),
-        chainId: config.chainId
+        amountUsd: priced.amountUsd,
+        chainId: config.chainId,
+        sources: ['rpc'],
+        priceConfidence: priced.priceConfidence,
+        confirmations
       });
     }
   }
@@ -149,6 +161,7 @@ export async function fetchEtherscanTokenTransfers(
     const decimals = Number(row.tokenDecimal || 18);
     const amount = Number(row.value) / 10 ** decimals;
     const symbol = row.tokenSymbol || 'TOKEN';
+    const priced = estimateUsd(symbol, amount);
     return {
       id: `${row.hash}:${row.contractAddress}:${row.from}:${row.to}:${row.value}`,
       txHash: row.hash,
@@ -159,11 +172,38 @@ export async function fetchEtherscanTokenTransfers(
       tokenSymbol: symbol,
       tokenAddress: row.contractAddress.toLowerCase(),
       amount,
-      amountUsd: estimateUsd(symbol, amount),
+      amountUsd: priced.amountUsd,
       chainId: config.chainId,
+      sources: ['etherscan' as const],
+      priceConfidence: priced.priceConfidence,
       raw: row as unknown as Record<string, unknown>
     };
   });
+}
+
+function mergeTransfers(events: TransferEvent[]): TransferEvent[] {
+  const byId = new Map<string, TransferEvent>();
+  for (const event of events) {
+    const existing = byId.get(event.id);
+    if (!existing) {
+      byId.set(event.id, event);
+      continue;
+    }
+    const sources = Array.from(new Set([...existing.sources, ...event.sources]));
+    byId.set(event.id, {
+      ...existing,
+      ...event,
+      sources: sources.length > 1 ? (['merged', ...sources.filter((s) => s !== 'merged')] as TransferEvent['sources']) : sources,
+      amountUsd: existing.amountUsd ?? event.amountUsd,
+      priceConfidence:
+        existing.priceConfidence === 'high' || event.priceConfidence === 'high'
+          ? 'high'
+          : existing.priceConfidence === 'low' || event.priceConfidence === 'low'
+            ? 'low'
+            : 'missing'
+    });
+  }
+  return [...byId.values()].sort((a, b) => b.timestamp - a.timestamp);
 }
 
 export async function fetchWatchedTransfers(addresses: string[]): Promise<TransferEvent[]> {
@@ -171,13 +211,7 @@ export async function fetchWatchedTransfers(addresses: string[]): Promise<Transf
   const tokenBatches = await Promise.all(
     addresses.slice(0, 8).map((address) => fetchEtherscanTokenTransfers(address))
   );
-  const tokens = tokenBatches.flat();
-  const merged = [...native, ...tokens];
-  const byId = new Map<string, TransferEvent>();
-  for (const event of merged) {
-    byId.set(event.id, event);
-  }
-  return [...byId.values()].sort((a, b) => b.timestamp - a.timestamp);
+  return mergeTransfers([...native, ...tokenBatches.flat()]);
 }
 
 export function describeKnownToken(address: string): string | null {
