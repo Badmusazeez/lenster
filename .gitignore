@@ -30,6 +30,10 @@ yarn-error.log*
 .env.production.local
 .env
 
+# ai-wallet-watcher runtime state
+apps/ai-wallet-watcher/data/state.json
+apps/ai-wallet-watcher/data/state.*.json
+
 # turbo
 .turbo
 

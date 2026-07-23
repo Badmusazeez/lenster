@@ -1,0 +1,82 @@
+[
+  {
+    "address": "0x220866b1a2219f40e72f5c628b65d985ffed6d9d",
+    "label": "Jump Trading (reported)",
+    "category": "market_maker",
+    "tags": ["mm", "cex-flow", "liquidity"],
+    "notes": "Example market-maker cluster often linked to Jump-related flow. Verify labels before production use.",
+    "watch": true
+  },
+  {
+    "address": "0x2b1ad6184a6b03eddc65ae326a101852aea9c9d6",
+    "label": "Wintermute Trading",
+    "category": "market_maker",
+    "tags": ["mm", "otc", "liquidity"],
+    "notes": "Well-known MM. Useful for inventory and venue bridging alerts.",
+    "watch": true
+  },
+  {
+    "address": "0x47ac0fb4f2d84898e4d9e7b4dab3c24507a6d503",
+    "label": "Binance 14 (hot wallet cluster)",
+    "category": "whale",
+    "tags": ["cex", "whale", "exchange"],
+    "notes": "Large exchange inventory wallet. Moves often signal deposits/withdrawals rather than directional conviction.",
+    "watch": true
+  },
+  {
+    "address": "0xbe0eb53f46cd790cd13851d5eff43d12404d33e8",
+    "label": "Binance 7",
+    "category": "whale",
+    "tags": ["cex", "whale"],
+    "notes": "Exchange cold/hot transition wallet — treat as operational flow.",
+    "watch": true
+  },
+  {
+    "address": "0x5a52e96bacdabb82fd05763e253f7655d7b5e2f6",
+    "label": "a16z crypto (example grant/ops)",
+    "category": "vc",
+    "tags": ["vc", "investor"],
+    "notes": "Illustrative VC-style wallet. Replace with your verified label set.",
+    "watch": true
+  },
+  {
+    "address": "0x7a250d5630b4cf539739df2c5dacb4c659f2488d",
+    "label": "Uniswap V2 Router",
+    "category": "foundation",
+    "tags": ["protocol", "router", "dex"],
+    "notes": "Protocol router — not a foundation treasury, included to demo counterparty classification.",
+    "watch": false
+  },
+  {
+    "address": "0x1111111254eeb25477b68fb85ed929f73a960582",
+    "label": "1inch Aggregation Router",
+    "category": "foundation",
+    "tags": ["protocol", "aggregator"],
+    "notes": "Aggregator contract used as counterparty context in explanations.",
+    "watch": false
+  },
+  {
+    "address": "0xd8da6bf26964af9d7eed9e03e53415d37aa96045",
+    "label": "vitalik.eth",
+    "category": "whale",
+    "tags": ["whale", "founder", "thought-leader"],
+    "notes": "High-signal public whale. Useful for demo narratives.",
+    "watch": true
+  },
+  {
+    "address": "0x72a53cdbbcc1b9efa39c834a540550e23463aacb",
+    "label": "Example team vesting escrow",
+    "category": "team_vesting",
+    "tags": ["vesting", "unlock", "team"],
+    "notes": "Placeholder vesting-style wallet. Swap for project-specific vesting contracts.",
+    "watch": true
+  },
+  {
+    "address": "0x40b38765696e3d74d860c4c4cd6b6bb2942f3f8f",
+    "label": "Example foundation treasury",
+    "category": "foundation",
+    "tags": ["treasury", "foundation", "grants"],
+    "notes": "Placeholder foundation treasury for impact heuristics.",
+    "watch": true
+  }
+]

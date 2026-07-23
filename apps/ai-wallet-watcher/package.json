@@ -1,0 +1,29 @@
+{
+  "name": "ai-wallet-watcher",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AI Wallet Watcher for smart money — VC, MM, foundation, whale, and vesting wallets",
+  "license": "GPL-3.0",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsx watch src/index.ts watch",
+    "start": "node dist/index.js watch",
+    "watch": "tsx src/index.ts watch",
+    "demo": "tsx src/index.ts demo",
+    "server": "tsx src/server.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "tsx --test src/**/*.test.ts",
+    "lint": "echo \"No lint config for ai-wallet-watcher yet\""
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5"
+  },
+  "devDependencies": {
+    "@types/node": "^18.15.3",
+    "tsx": "^4.7.0",
+    "typescript": "^4.9.5"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
