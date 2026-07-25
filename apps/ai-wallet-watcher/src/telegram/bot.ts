@@ -140,7 +140,7 @@ export class TelegramBot {
       return `Starter pack ${ws.includeStarterPack ? 'enabled' : 'disabled'}.`;
     }
 
-    if (command === '/liststarter') {
+    if (command === '/liststarter' || command === '/starterlist' || command === '/starters') {
       const lines = ['Starter pack (testing feed):'];
       for (const w of this.starter.list({ watchOnly: true })) {
         lines.push(
