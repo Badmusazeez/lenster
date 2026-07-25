@@ -231,17 +231,25 @@ export class TelegramBot {
 
     if (command === '/list') {
       const ws = this.workspaces.get(chatId) || this.workspaces.start(chatId, displayName);
-      const starterCount = this.starter.list({ watchOnly: true }).length;
+      const starterWallets = this.starter.list({ watchOnly: true });
       const lines = [
         `Desk: ${ws.name}`,
         `Plan: ${getPlan(ws.planId).name}`,
-        `Starter pack: ${ws.includeStarterPack ? `ON (${starterCount} testing wallets)` : 'OFF'}`,
-        `Your wallets (${ws.wallets.length}):`
+        `Starter pack: ${ws.includeStarterPack ? `ON (${starterWallets.length} testing wallets)` : 'OFF'}`,
+        ''
       ];
+      if (ws.includeStarterPack) {
+        lines.push('Starter wallets:');
+        for (const w of starterWallets) {
+          lines.push(`• [${w.category}] ${w.label} (${w.labelConfidence})`);
+          lines.push(`  ${w.address}`);
+        }
+        lines.push('');
+      }
+      lines.push(`Your wallets (${ws.wallets.length}):`);
       if (!ws.wallets.length) {
         lines.push('(none yet)');
         lines.push('Add verified: /add 0x... vc verified My Fund');
-        lines.push('See starter: /liststarter');
       } else {
         for (const w of ws.wallets) {
           lines.push(
@@ -277,7 +285,7 @@ export class TelegramBot {
       ].join('\n');
     }
 
-    return 'Unknown command. Try /help';
+    return 'Unknown command. Try /help\nUseful: /list  /liststarter  /add  /status';
   }
 
   async pollCommandsOnce(): Promise<number> {
