@@ -30,7 +30,8 @@ export const config = {
   planId: (process.env.PLAN_ID || 'desk') as PlanId,
   /** Comma-separated EVM chains: ethereum,base,arbitrum,optimism,polygon,bsc */
   enabledChains:
-    process.env.ENABLED_CHAINS || 'ethereum,base,arbitrum,optimism,polygon,bsc',
+    process.env.ENABLED_CHAINS ||
+    'ethereum,base,arbitrum,optimism,polygon,bsc,robinhood',
   ethRpcUrl: process.env.ETH_RPC_URL || 'https://eth.llamarpc.com',
   etherscanApiKey: process.env.ETHERSCAN_API_KEY || '',
   etherscanBaseUrl: process.env.ETHERSCAN_BASE_URL || 'https://api.etherscan.io/api',

@@ -12,9 +12,10 @@ describe('parseEnabledChains', () => {
     );
   });
 
-  it('falls back to ethereum when empty/invalid', () => {
+  it('includes robinhood in defaults', () => {
     const all = buildChains({});
-    const selected = parseEnabledChains('not-a-chain', all);
-    assert.equal(selected[0].key, 'ethereum');
+    const selected = parseEnabledChains(undefined, all);
+    assert.ok(selected.some((c) => c.key === 'robinhood'));
+    assert.equal(all.robinhood.chainId, 4663);
   });
 });

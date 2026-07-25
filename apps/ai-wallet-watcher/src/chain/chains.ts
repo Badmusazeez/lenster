@@ -4,7 +4,8 @@ export type ChainKey =
   | 'arbitrum'
   | 'optimism'
   | 'polygon'
-  | 'bsc';
+  | 'bsc'
+  | 'robinhood';
 
 export interface ChainConfig {
   key: ChainKey;
@@ -80,6 +81,19 @@ export function buildChains(env: NodeJS.ProcessEnv = process.env): Record<ChainK
       explorerTx: (hash) => `https://bscscan.com/tx/${hash}`,
       explorerApiUrl: env.BSCSCAN_BASE_URL || 'https://api.bscscan.com/api',
       lookbackBlocks: 30
+    },
+    robinhood: {
+      key: 'robinhood',
+      name: 'Robinhood Chain',
+      chainId: 4663,
+      nativeSymbol: 'ETH',
+      rpcUrl: env.ROBINHOOD_RPC_URL || 'https://rpc.mainnet.chain.robinhood.com',
+      explorerTx: (hash) => `https://robinhoodchain.blockscout.com/tx/${hash}`,
+      // Blockscout-compatible API
+      explorerApiUrl:
+        env.ROBINHOOD_EXPLORER_API_URL || 'https://robinhoodchain.blockscout.com/api',
+      // ~250ms blocks — scan more recent blocks than L1
+      lookbackBlocks: 120
     }
   };
 }
@@ -88,7 +102,7 @@ export function parseEnabledChains(
   raw: string | undefined,
   all: Record<ChainKey, ChainConfig>
 ): ChainConfig[] {
-  const keys = (raw || 'ethereum,base,arbitrum,optimism,polygon,bsc')
+  const keys = (raw || 'ethereum,base,arbitrum,optimism,polygon,bsc,robinhood')
     .split(',')
     .map((s) => s.trim().toLowerCase())
     .filter(Boolean) as ChainKey[];

@@ -14,15 +14,25 @@ Enabled by default via `ENABLED_CHAINS`:
 - Optimism
 - Polygon
 - BNB Smart Chain (BSC)
+- **Robinhood Chain** (chain ID `4663`, ETH gas, Blockscout explorer)
 
-A watched `0x` address is checked on **every enabled chain**. Alerts include the chain name and the correct explorer link.
+## Robinhood Chain
 
-## Configure on VPS
+| Field | Value |
+|-------|--------|
+| Chain ID | `4663` |
+| RPC | `https://rpc.mainnet.chain.robinhood.com` (override with `ROBINHOOD_RPC_URL`) |
+| Explorer | https://robinhoodchain.blockscout.com |
+| Native gas | ETH |
+
+Public RPC is rate-limited — use Alchemy/QuickNode/etc. for production.
 
 ```env
-ENABLED_CHAINS=ethereum,base,arbitrum,optimism,polygon,bsc
-WATCHER_MODE=live
+ENABLED_CHAINS=ethereum,base,arbitrum,optimism,polygon,bsc,robinhood
+ROBINHOOD_RPC_URL=https://rpc.mainnet.chain.robinhood.com
 ```
+
+In Telegram: `/chains` should list **Robinhood Chain**.
 
 Then run:
 

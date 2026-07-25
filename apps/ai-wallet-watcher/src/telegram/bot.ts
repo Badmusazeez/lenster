@@ -36,7 +36,7 @@ function helpText(): string {
     '/remove <address> — remove a custom wallet',
     '/status — plan limits and counts',
     '',
-    'EVM chains supported: ethereum, base, arbitrum, optimism, polygon, bsc',
+    'EVM chains supported: ethereum, base, arbitrum, optimism, polygon, bsc, robinhood',
     'Solana / Bitcoin / Tron are not in this MVP yet.',
     '',
     'Alerts explain likely why money moved — not buy/sell calls.'

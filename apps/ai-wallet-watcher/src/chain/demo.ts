@@ -74,6 +74,24 @@ export function buildDemoTransfers(now = Date.now()): TransferEvent[] {
       sources: ['demo'],
       priceConfidence: 'high',
       confirmations: 12
+    },
+    {
+      id: 'robinhood:demo-5',
+      txHash: '0xdemo000000000000000000000000000000000000000000000000000000000005',
+      blockNumber: 1_000_105,
+      timestamp: now - 90_000,
+      from: '0x2b1ad6184a6b03eddc65ae326a101852aea9c9d6',
+      to: '0x47ac0fb4f2d84898e4d9e7b4dab3c24507a6d503',
+      tokenSymbol: 'ETH',
+      tokenAddress: 'native',
+      amount: 125,
+      amountUsd: 125 * 3200,
+      chainId: 4663,
+      chainKey: 'robinhood',
+      chainName: 'Robinhood Chain',
+      sources: ['demo'],
+      priceConfidence: 'high',
+      confirmations: 20
     }
   ];
 }
