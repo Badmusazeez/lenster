@@ -51,6 +51,7 @@ export async function telegramSetCommands(): Promise<void> {
       { command: 'help', description: 'Show commands' },
       { command: 'list', description: 'Show your watched wallets' },
       { command: 'liststarter', description: 'Show starter pack wallets' },
+      { command: 'chains', description: 'Show enabled blockchains' },
       { command: 'add', description: 'Add wallet: /add 0x... vc verified Label' },
       { command: 'addstarter', description: 'Operator: add to global starter pack' },
       { command: 'remove', description: 'Remove a custom wallet' },

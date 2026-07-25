@@ -1,14 +1,15 @@
-import { explainTransfer } from '../ai/explainer';
-import { formatAlertText } from '../alerts/formatter';
-import { sendTelegramAlert } from '../alerts/telegram';
 import { DISCLAIMER, getPlan } from '../billing/plans';
 import { buildDemoTransfers } from '../chain/demo';
+import { explorerUrlFor, buildChains } from '../chain/chains';
 import { fetchWatchedTransfers } from '../chain/ethereum';
 import { config } from '../config';
 import type { WalletRegistry } from '../registry/wallets';
 import type { SeenStore } from '../store/seen';
 import type { AlertFeedback, TransferEvent, WatchAlert } from '../types';
 import fs from 'fs';
+import { explainTransfer } from '../ai/explainer';
+import { formatAlertText } from '../alerts/formatter';
+import { sendTelegramAlert } from '../alerts/telegram';
 
 export class SmartMoneyWatcher {
   public alerts: WatchAlert[] = [];
@@ -119,6 +120,11 @@ export class SmartMoneyWatcher {
       );
     }
 
+    const chains = buildChains(process.env);
+    const chainMeta = transfer.chainKey
+      ? chains[transfer.chainKey as keyof typeof chains]
+      : undefined;
+
     return {
       id: transfer.id,
       createdAt: new Date().toISOString(),
@@ -127,7 +133,7 @@ export class SmartMoneyWatcher {
       counterparty: resolved.counterparty,
       explanation,
       deliveryStatus,
-      explorerUrl: `https://etherscan.io/tx/${transfer.txHash}`,
+      explorerUrl: explorerUrlFor(chainMeta, transfer.txHash),
       disclaimer: DISCLAIMER
     };
   }

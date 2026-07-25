@@ -1,21 +1,18 @@
 import { config } from '../config';
 import type { TransferEvent } from '../types';
+import type { ChainConfig } from './chains';
+import { buildChains, parseEnabledChains } from './chains';
 
 const STABLE_PRICES: Record<string, number> = {
   ETH: 3200,
   WETH: 3200,
+  BNB: 600,
+  POL: 0.45,
+  MATIC: 0.45,
   USDC: 1,
   USDT: 1,
   DAI: 1,
   WBTC: 95000
-};
-
-const KNOWN_TOKENS: Record<string, { symbol: string; decimals: number }> = {
-  '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48': { symbol: 'USDC', decimals: 6 },
-  '0xdac17f958d2ee523a2206206994597c13d831ec7': { symbol: 'USDT', decimals: 6 },
-  '0x6b175474e89094c44da98b954eedeac495271d0f': { symbol: 'DAI', decimals: 18 },
-  '0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2': { symbol: 'WETH', decimals: 18 },
-  '0x2260fac5e5542a773aa44fbcfedf7c193bc2c599': { symbol: 'WBTC', decimals: 8 }
 };
 
 function estimateUsd(symbol: string, amount: number): {
@@ -26,22 +23,21 @@ function estimateUsd(symbol: string, amount: number): {
   if (!px) {
     return { amountUsd: null, priceConfidence: 'missing' };
   }
-  // Static demo oracle — mark low so alerts stay honest about data quality.
   return { amountUsd: amount * px, priceConfidence: 'low' };
 }
 
-async function rpc<T>(method: string, params: unknown[]): Promise<T> {
-  const response = await fetch(config.ethRpcUrl, {
+async function rpc<T>(rpcUrl: string, method: string, params: unknown[]): Promise<T> {
+  const response = await fetch(rpcUrl, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params })
   });
   if (!response.ok) {
-    throw new Error(`RPC HTTP ${response.status}`);
+    throw new Error(`RPC HTTP ${response.status} (${rpcUrl})`);
   }
   const payload = (await response.json()) as { result?: T; error?: { message: string } };
   if (payload.error) {
-    throw new Error(payload.error.message);
+    throw new Error(`${payload.error.message} (${rpcUrl})`);
   }
   return payload.result as T;
 }
@@ -50,13 +46,13 @@ function hexToNumber(hex: string): number {
   return Number.parseInt(hex, 16);
 }
 
-export async function fetchNativeTransfers(
-  addresses: string[],
-  lookbackBlocks = 20
+export async function fetchNativeTransfersOnChain(
+  chain: ChainConfig,
+  addresses: string[]
 ): Promise<TransferEvent[]> {
-  const latestHex = await rpc<string>('eth_blockNumber', []);
+  const latestHex = await rpc<string>(chain.rpcUrl, 'eth_blockNumber', []);
   const latest = hexToNumber(latestHex);
-  const fromBlock = Math.max(0, latest - lookbackBlocks);
+  const fromBlock = Math.max(0, latest - chain.lookbackBlocks);
   const watched = new Set(addresses.map((a) => a.toLowerCase()));
   const events: TransferEvent[] = [];
 
@@ -75,7 +71,7 @@ export async function fetchNativeTransfers(
         to: string | null;
         value: string;
       }>;
-    } | null>('eth_getBlockByNumber', [blockHex, true]);
+    } | null>(chain.rpcUrl, 'eth_getBlockByNumber', [blockHex, true]);
 
     if (!raw) {
       continue;
@@ -95,19 +91,21 @@ export async function fetchNativeTransfers(
       if (amount <= 0) {
         continue;
       }
-      const priced = estimateUsd('ETH', amount);
+      const priced = estimateUsd(chain.nativeSymbol, amount);
       events.push({
-        id: `${tx.hash}:native`,
+        id: `${chain.key}:${tx.hash}:native`,
         txHash: tx.hash,
         blockNumber: block,
         timestamp,
         from,
         to,
-        tokenSymbol: 'ETH',
+        tokenSymbol: chain.nativeSymbol,
         tokenAddress: 'native',
         amount,
         amountUsd: priced.amountUsd,
-        chainId: config.chainId,
+        chainId: chain.chainId,
+        chainKey: chain.key,
+        chainName: chain.name,
         sources: ['rpc'],
         priceConfidence: priced.priceConfidence,
         confirmations
@@ -118,67 +116,74 @@ export async function fetchNativeTransfers(
   return events;
 }
 
-export async function fetchEtherscanTokenTransfers(
+export async function fetchExplorerTokenTransfers(
+  chain: ChainConfig,
   address: string
 ): Promise<TransferEvent[]> {
   if (!config.etherscanApiKey) {
     return [];
   }
 
-  const url = new URL(config.etherscanBaseUrl);
+  const url = new URL(chain.explorerApiUrl);
   url.searchParams.set('module', 'account');
   url.searchParams.set('action', 'tokentx');
   url.searchParams.set('address', address);
   url.searchParams.set('page', '1');
-  url.searchParams.set('offset', '25');
+  url.searchParams.set('offset', '20');
   url.searchParams.set('sort', 'desc');
   url.searchParams.set('apikey', config.etherscanApiKey);
 
-  const response = await fetch(url);
-  if (!response.ok) {
-    throw new Error(`Etherscan HTTP ${response.status}`);
-  }
-  const payload = (await response.json()) as {
-    status: string;
-    result: Array<{
-      hash: string;
-      blockNumber: string;
-      timeStamp: string;
-      from: string;
-      to: string;
-      value: string;
-      tokenDecimal: string;
-      tokenSymbol: string;
-      contractAddress: string;
-    }>;
-  };
+  try {
+    const response = await fetch(url);
+    if (!response.ok) {
+      return [];
+    }
+    const payload = (await response.json()) as {
+      status: string;
+      result: Array<{
+        hash: string;
+        blockNumber: string;
+        timeStamp: string;
+        from: string;
+        to: string;
+        value: string;
+        tokenDecimal: string;
+        tokenSymbol: string;
+        contractAddress: string;
+      }>;
+    };
 
-  if (!Array.isArray(payload.result)) {
+    if (!Array.isArray(payload.result)) {
+      return [];
+    }
+
+    return payload.result.map((row) => {
+      const decimals = Number(row.tokenDecimal || 18);
+      const amount = Number(row.value) / 10 ** decimals;
+      const symbol = row.tokenSymbol || 'TOKEN';
+      const priced = estimateUsd(symbol, amount);
+      return {
+        id: `${chain.key}:${row.hash}:${row.contractAddress}:${row.from}:${row.to}:${row.value}`,
+        txHash: row.hash,
+        blockNumber: Number(row.blockNumber),
+        timestamp: Number(row.timeStamp) * 1000,
+        from: row.from.toLowerCase(),
+        to: row.to.toLowerCase(),
+        tokenSymbol: symbol,
+        tokenAddress: row.contractAddress.toLowerCase(),
+        amount,
+        amountUsd: priced.amountUsd,
+        chainId: chain.chainId,
+        chainKey: chain.key,
+        chainName: chain.name,
+        sources: ['etherscan' as const],
+        priceConfidence: priced.priceConfidence,
+        raw: row as unknown as Record<string, unknown>
+      };
+    });
+  } catch {
     return [];
   }
-
-  return payload.result.map((row) => {
-    const decimals = Number(row.tokenDecimal || 18);
-    const amount = Number(row.value) / 10 ** decimals;
-    const symbol = row.tokenSymbol || 'TOKEN';
-    const priced = estimateUsd(symbol, amount);
-    return {
-      id: `${row.hash}:${row.contractAddress}:${row.from}:${row.to}:${row.value}`,
-      txHash: row.hash,
-      blockNumber: Number(row.blockNumber),
-      timestamp: Number(row.timeStamp) * 1000,
-      from: row.from.toLowerCase(),
-      to: row.to.toLowerCase(),
-      tokenSymbol: symbol,
-      tokenAddress: row.contractAddress.toLowerCase(),
-      amount,
-      amountUsd: priced.amountUsd,
-      chainId: config.chainId,
-      sources: ['etherscan' as const],
-      priceConfidence: priced.priceConfidence,
-      raw: row as unknown as Record<string, unknown>
-    };
-  });
 }
 
 function mergeTransfers(events: TransferEvent[]): TransferEvent[] {
@@ -193,7 +198,10 @@ function mergeTransfers(events: TransferEvent[]): TransferEvent[] {
     byId.set(event.id, {
       ...existing,
       ...event,
-      sources: sources.length > 1 ? (['merged', ...sources.filter((s) => s !== 'merged')] as TransferEvent['sources']) : sources,
+      sources:
+        sources.length > 1
+          ? (['merged', ...sources.filter((s) => s !== 'merged')] as TransferEvent['sources'])
+          : sources,
       amountUsd: existing.amountUsd ?? event.amountUsd,
       priceConfidence:
         existing.priceConfidence === 'high' || event.priceConfidence === 'high'
@@ -206,15 +214,44 @@ function mergeTransfers(events: TransferEvent[]): TransferEvent[] {
   return [...byId.values()].sort((a, b) => b.timestamp - a.timestamp);
 }
 
-export async function fetchWatchedTransfers(addresses: string[]): Promise<TransferEvent[]> {
-  const native = await fetchNativeTransfers(addresses);
-  const tokenBatches = await Promise.all(
-    addresses.slice(0, 8).map((address) => fetchEtherscanTokenTransfers(address))
-  );
-  return mergeTransfers([...native, ...tokenBatches.flat()]);
+export function getEnabledChains(): ChainConfig[] {
+  const all = buildChains(process.env);
+  return parseEnabledChains(config.enabledChains, all);
 }
 
-export function describeKnownToken(address: string): string | null {
-  const meta = KNOWN_TOKENS[address.toLowerCase()];
-  return meta ? meta.symbol : null;
+/** Poll all enabled EVM chains for watched addresses. */
+export async function fetchWatchedTransfers(addresses: string[]): Promise<TransferEvent[]> {
+  const chains = getEnabledChains();
+  const perChain = await Promise.all(
+    chains.map(async (chain) => {
+      try {
+        const native = await fetchNativeTransfersOnChain(chain, addresses);
+        const tokenBatches = await Promise.all(
+          addresses.slice(0, 6).map((address) => fetchExplorerTokenTransfers(chain, address))
+        );
+        return [...native, ...tokenBatches.flat()];
+      } catch (error) {
+        // eslint-disable-next-line no-console
+        console.error(`[chain:${chain.key}] poll failed`, error instanceof Error ? error.message : error);
+        return [] as TransferEvent[];
+      }
+    })
+  );
+  return mergeTransfers(perChain.flat());
+}
+
+/** @deprecated use fetchWatchedTransfers — kept for import compatibility */
+export async function fetchNativeTransfers(
+  addresses: string[],
+  _lookbackBlocks?: number
+): Promise<TransferEvent[]> {
+  const chains = getEnabledChains();
+  const eth = chains.find((c) => c.key === 'ethereum') || chains[0];
+  return fetchNativeTransfersOnChain(eth, addresses);
+}
+
+export async function fetchEtherscanTokenTransfers(address: string): Promise<TransferEvent[]> {
+  const chains = getEnabledChains();
+  const eth = chains.find((c) => c.key === 'ethereum') || chains[0];
+  return fetchExplorerTokenTransfers(eth, address);
 }

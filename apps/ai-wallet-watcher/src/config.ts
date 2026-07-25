@@ -28,6 +28,9 @@ export const config = {
   /** Downgrade (don't fully suppress) when confidence is only probable and plan filters are on. */
   suppressUnverified: process.env.SUPPRESS_UNVERIFIED === '1',
   planId: (process.env.PLAN_ID || 'desk') as PlanId,
+  /** Comma-separated EVM chains: ethereum,base,arbitrum,optimism,polygon,bsc */
+  enabledChains:
+    process.env.ENABLED_CHAINS || 'ethereum,base,arbitrum,optimism,polygon,bsc',
   ethRpcUrl: process.env.ETH_RPC_URL || 'https://eth.llamarpc.com',
   etherscanApiKey: process.env.ETHERSCAN_API_KEY || '',
   etherscanBaseUrl: process.env.ETHERSCAN_BASE_URL || 'https://api.etherscan.io/api',

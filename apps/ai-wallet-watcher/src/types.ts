@@ -71,6 +71,8 @@ export interface TransferEvent {
   amount: number;
   amountUsd: number | null;
   chainId: number;
+  chainKey?: string;
+  chainName?: string;
   /** Dual-ingestion provenance for data-quality audits. */
   sources: DataSource[];
   priceConfidence: 'high' | 'low' | 'missing';

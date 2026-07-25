@@ -1,4 +1,6 @@
 import { DISCLAIMER, SUBSCRIPTION_PLANS, getPlan } from '../billing/plans';
+import { getEnabledChains } from '../chain/ethereum';
+import { config } from '../config';
 import type { WalletRegistry } from '../registry/wallets';
 import { CATEGORY_ALIASES, WorkspaceStore } from '../workspaces/store';
 import {
@@ -8,11 +10,10 @@ import {
   telegramSend,
   telegramSetCommands
 } from './api';
-import { config } from '../config';
 
 function helpText(): string {
   return [
-    'AI Wallet Watcher v0.2',
+    'AI Wallet Watcher v0.3',
     DISCLAIMER,
     '',
     'Testing: keep starter pack ON (/starter on).',
@@ -31,8 +32,12 @@ function helpText(): string {
     '/addstarter <address> <category> verified <label...>',
     '   (operators only) adds to global starter pack for everyone',
     '/list — show your wallets (+ starter status)',
+    '/chains — which blockchains are watched',
     '/remove <address> — remove a custom wallet',
     '/status — plan limits and counts',
+    '',
+    'EVM chains supported: ethereum, base, arbitrum, optimism, polygon, bsc',
+    'Solana / Bitcoin / Tron are not in this MVP yet.',
     '',
     'Alerts explain likely why money moved — not buy/sell calls.'
   ].join('\n');
@@ -138,6 +143,19 @@ export class TelegramBot {
       }
       const ws = this.workspaces.setStarterPack(chatId, flag === 'on');
       return `Starter pack ${ws.includeStarterPack ? 'enabled' : 'disabled'}.`;
+    }
+
+    if (command === '/chains') {
+      const chains = getEnabledChains();
+      return [
+        'Enabled chains (EVM):',
+        ...chains.map((c) => `• ${c.name} (${c.key}) · chainId ${c.chainId}`),
+        '',
+        `Config: ENABLED_CHAINS=${config.enabledChains}`,
+        '',
+        'Same 0x address is watched on every enabled EVM chain.',
+        'Not yet: Solana, Bitcoin, Tron, Cosmos, etc.'
+      ].join('\n');
     }
 
     if (command === '/liststarter' || command === '/starterlist' || command === '/starters') {
@@ -278,6 +296,9 @@ export class TelegramBot {
       return [
         `Your Telegram chat id: ${chatId}`,
         `(put this in .env as OPERATOR_CHAT_IDS=${chatId} to lock /addstarter)`,
+        `Chains: ${getEnabledChains()
+          .map((c) => c.key)
+          .join(', ')}`,
         `Watching ~${starter + ws.wallets.length} wallets`,
         `Starter: ${starter} | Yours: ${ws.wallets.length}/${plan.maxWatchedWallets}`,
         `Plan: ${plan.name} $${plan.priceUsdPerMonth}/mo`,

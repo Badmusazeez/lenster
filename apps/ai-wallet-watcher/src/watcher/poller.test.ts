@@ -37,8 +37,9 @@ describe('SmartMoneyWatcher demo poll', () => {
     assert.ok(alerts.some((a) => a.explanation.intent === 'cex_deposit'));
     assert.ok(alerts.every((a) => a.explanation.summary.length > 10));
     assert.ok(alerts.every((a) => a.explanation.impact.score >= 1));
-    assert.ok(alerts.every((a) => a.explorerUrl.includes('etherscan.io/tx/')));
+    assert.ok(alerts.every((a) => a.explorerUrl.includes('/tx/')));
     assert.ok(alerts.every((a) => a.disclaimer.toLowerCase().includes('not')));
+    assert.ok(alerts.some((a) => (a.transfer.chainKey || '') !== 'ethereum'));
   });
 });
 

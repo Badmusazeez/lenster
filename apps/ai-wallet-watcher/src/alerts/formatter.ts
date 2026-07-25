@@ -8,6 +8,7 @@ export function formatAlertText(alert: WatchAlert): string {
     `AI Wallet Watcher${alert.deliveryStatus === 'downgraded' ? ' · DOWNGRADED' : ''}`,
     ``,
     `${watchedWallet.label} · ${watchedWallet.category} · label=${watchedWallet.labelConfidence}`,
+    `Chain: ${transfer.chainName || transfer.chainKey || `chainId=${transfer.chainId}`}`,
     `${transfer.amount.toLocaleString()} ${transfer.tokenSymbol}${usd}`,
     `Intent: ${explanation.intent}`,
     `Impact: ${explanation.impact.score}/100 · ${explanation.impact.directionBias} · ${explanation.impact.horizon} · conf ${explanation.impact.confidence}`,
