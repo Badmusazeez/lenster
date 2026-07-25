@@ -1,0 +1,40 @@
+[
+  {
+    "id": "entity-wintermute",
+    "name": "Wintermute Trading",
+    "category": "market_maker",
+    "addresses": ["0x2b1ad6184a6b03eddc65ae326a101852aea9c9d6"],
+    "notes": "Example MM cluster — expand with verified inventory wallets."
+  },
+  {
+    "id": "entity-binance-hot",
+    "name": "Binance hot/ops cluster (illustrative)",
+    "category": "whale",
+    "addresses": [
+      "0x47ac0fb4f2d84898e4d9e7b4dab3c24507a6d503",
+      "0xbe0eb53f46cd790cd13851d5eff43d12404d33e8"
+    ],
+    "notes": "Exchange clusters churn — treat as operational flow, re-verify often."
+  },
+  {
+    "id": "entity-a16z-example",
+    "name": "a16z crypto (example)",
+    "category": "vc",
+    "addresses": ["0x5a52e96bacdabb82fd05763e253f7655d7b5e2f6"],
+    "notes": "Illustrative VC entity for demo narratives only."
+  },
+  {
+    "id": "entity-example-vesting",
+    "name": "Example team vesting",
+    "category": "team_vesting",
+    "addresses": ["0x72a53cdbbcc1b9efa39c834a540550e23463aacb"],
+    "notes": "Replace with project-specific vesting contracts."
+  },
+  {
+    "id": "entity-example-foundation",
+    "name": "Example foundation treasury",
+    "category": "foundation",
+    "addresses": ["0x40b38765696e3d74d860c4c4cd6b6bb2942f3f8f"],
+    "notes": "Placeholder treasury entity."
+  }
+]
