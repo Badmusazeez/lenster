@@ -12,7 +12,7 @@ import { config } from '../config';
 
 function helpText(): string {
   return [
-    'AI Wallet Watcher',
+    'AI Wallet Watcher v0.2',
     DISCLAIMER,
     '',
     'Testing: keep starter pack ON (/starter on).',
