@@ -40,8 +40,6 @@ Then run:
 yarn project
 ```
 
-In Telegram: `/chains`
-
 ## Not “all chains” yet
 
 These need different tech (not just another EVM RPC):
