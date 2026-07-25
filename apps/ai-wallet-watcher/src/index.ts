@@ -70,6 +70,11 @@ async function main(): Promise<void> {
     return;
   }
 
+  if (command === 'bot-only') {
+    await runProject({ botOnly: true });
+    return;
+  }
+
   if (command === 'watch') {
     const watcher = new SmartMoneyWatcher(registry, seen, {
       demo: false,

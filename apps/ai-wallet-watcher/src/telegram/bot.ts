@@ -1,7 +1,14 @@
 import { DISCLAIMER, SUBSCRIPTION_PLANS, getPlan } from '../billing/plans';
 import type { WalletRegistry } from '../registry/wallets';
 import { CATEGORY_ALIASES, WorkspaceStore } from '../workspaces/store';
-import { telegramGetUpdates, telegramSend } from './api';
+import {
+  maskToken,
+  telegramDeleteWebhook,
+  telegramGetUpdates,
+  telegramSend,
+  telegramSetCommands
+} from './api';
+import { config } from '../config';
 
 function helpText(): string {
   return [
@@ -174,6 +181,8 @@ export class TelegramBot {
         'Desk';
       try {
         const reply = await this.handleText(chatId, msg.text, name);
+        // eslint-disable-next-line no-console
+        console.log(`[cmd] chat=${chatId} text=${msg.text}`);
         await telegramSend(chatId, reply);
       } catch (error) {
         await telegramSend(
@@ -187,13 +196,32 @@ export class TelegramBot {
 
   async runCommandLoop(signal?: AbortSignal): Promise<void> {
     // eslint-disable-next-line no-console
-    console.log('Telegram command bot listening for /start /add /list ...');
+    console.log(`Telegram bot starting · token=${maskToken(config.telegramBotToken)}`);
+    try {
+      await telegramDeleteWebhook();
+      await telegramSetCommands();
+      // eslint-disable-next-line no-console
+      console.log('Telegram webhook cleared · command menu registered');
+    } catch (error) {
+      // eslint-disable-next-line no-console
+      console.error(
+        '[telegram-bot] setup failed — check TELEGRAM_BOT_TOKEN in .env',
+        error instanceof Error ? error.message : error
+      );
+      throw error;
+    }
+
+    // eslint-disable-next-line no-console
+    console.log('Listening for /start /help /list /add ... (keep this process running)');
     while (!signal?.aborted) {
       try {
         await this.pollCommandsOnce();
       } catch (error) {
         // eslint-disable-next-line no-console
-        console.error('[telegram-bot]', error);
+        console.error(
+          '[telegram-bot]',
+          error instanceof Error ? error.message : error
+        );
         await new Promise((r) => setTimeout(r, 3000));
       }
     }

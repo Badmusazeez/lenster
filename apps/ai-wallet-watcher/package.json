@@ -12,6 +12,7 @@
     "demo": "tsx src/index.ts demo",
     "project": "tsx src/index.ts project",
     "bot": "tsx src/index.ts bot",
+    "bot-only": "tsx src/index.ts bot-only",
     "server": "tsx src/server.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "tsx --test src/**/*.test.ts",
