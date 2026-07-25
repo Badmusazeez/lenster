@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { getPlan } from '../billing/plans';
 import { config } from '../config';
-import type { LabeledWallet, PlanId, WalletCategory, Workspace } from '../types';
+import type { LabelConfidence, LabeledWallet, PlanId, WalletCategory, Workspace } from '../types';
 
 function normalize(address: string): string {
   return address.trim().toLowerCase();
@@ -96,6 +96,8 @@ export class WorkspaceStore {
       address: string;
       label: string;
       category: WalletCategory;
+      labelConfidence?: LabelConfidence;
+      evidenceNote?: string;
     }
   ): { ok: true; workspace: Workspace; wallet: LabeledWallet } | { ok: false; error: string } {
     const workspace = this.get(chatId) || this.start(chatId);
@@ -114,19 +116,24 @@ export class WorkspaceStore {
       return { ok: false, error: 'That wallet is already on your list.' };
     }
 
+    const labelConfidence = input.labelConfidence || 'unverified';
     const wallet: LabeledWallet = {
       address,
       label: input.label,
       category: input.category,
-      tags: [input.category, 'user'],
-      notes: 'Added by buyer via Telegram',
+      tags: [input.category, 'user', labelConfidence],
+      notes: input.evidenceNote || 'Added by buyer via Telegram',
       watch: true,
       pack: 'user',
-      labelConfidence: 'unverified',
+      labelConfidence,
       evidence: {
-        source: 'buyer',
+        source: labelConfidence === 'verified' ? 'buyer-verified' : 'buyer',
         lastVerifiedAt: new Date().toISOString().slice(0, 10),
-        notes: 'Buyer-supplied label — treat as unverified until reviewed.'
+        notes:
+          input.evidenceNote ||
+          (labelConfidence === 'verified'
+            ? 'Marked verified by desk operator — still re-check periodically.'
+            : 'Buyer-supplied label — treat as unverified until reviewed.')
       }
     };
     workspace.wallets.push(wallet);

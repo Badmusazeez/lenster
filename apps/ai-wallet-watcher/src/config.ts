@@ -36,6 +36,11 @@ export const config = {
   openaiModel: process.env.OPENAI_MODEL || 'gpt-4o-mini',
   telegramBotToken: process.env.TELEGRAM_BOT_TOKEN || '',
   telegramChatId: process.env.TELEGRAM_CHAT_ID || '',
+  /** Comma-separated Telegram chat IDs allowed to edit the global starter pack. */
+  operatorChatIds: (process.env.OPERATOR_CHAT_IDS || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean),
   port: num('PORT', 8787),
   host: process.env.HOST || '0.0.0.0',
   walletsPath:

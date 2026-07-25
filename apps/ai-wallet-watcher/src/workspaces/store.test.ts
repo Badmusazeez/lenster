@@ -46,13 +46,17 @@ describe('TelegramBot commands', () => {
 
     const add = await bot.handleText(
       '42',
-      '/add 0x2222222222222222222222222222222222222222 vesting Project Unlock',
+      '/add 0x2222222222222222222222222222222222222222 vesting verified Project Unlock',
       'Alice'
     );
     assert.ok(add.includes('Added'));
+    assert.ok(add.toLowerCase().includes('verified'));
 
     const list = await bot.handleText('42', '/list', 'Alice');
     assert.ok(list.includes('Project Unlock'));
+
+    const listStarter = await bot.handleText('42', '/liststarter', 'Alice');
+    assert.ok(listStarter.includes('Wintermute'));
   });
 });
 
