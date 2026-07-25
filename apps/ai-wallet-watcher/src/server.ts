@@ -1,6 +1,9 @@
+import fs from 'fs';
 import http from 'http';
+import path from 'path';
 import { URL } from 'url';
 import { DISCLAIMER, SUBSCRIPTION_PLANS, pricingPageCopy } from './billing/plans';
+import { getEnabledChains } from './chain/ethereum';
 import { config } from './config';
 import { PILOT_SCRIPT } from './product/pilot';
 import { NON_GOALS, RISK_REGISTER } from './product/risks';
@@ -15,6 +18,18 @@ const watcher = new SmartMoneyWatcher(registry, seen, {
   demo: config.mode === 'demo',
   deliverTelegram: true
 });
+
+const WEB_ROOT = path.resolve(__dirname, '../web');
+
+const MIME: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.json': 'application/json',
+  '.png': 'image/png',
+  '.ico': 'image/x-icon'
+};
 
 function json(res: http.ServerResponse, status: number, body: unknown): void {
   res.writeHead(status, {
@@ -41,6 +56,26 @@ function readBody(req: http.IncomingMessage): Promise<string> {
   });
 }
 
+function safeJoin(root: string, requestPath: string): string | null {
+  const cleaned = path.normalize(requestPath).replace(/^(\.\.[/\\])+/, '');
+  const full = path.join(root, cleaned);
+  if (!full.startsWith(root)) {
+    return null;
+  }
+  return full;
+}
+
+function serveStatic(res: http.ServerResponse, filePath: string): boolean {
+  if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+    return false;
+  }
+  const ext = path.extname(filePath);
+  const body = fs.readFileSync(filePath);
+  res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream' });
+  res.end(body);
+  return true;
+}
+
 async function handler(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
   const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
   const pathName = url.pathname;
@@ -55,9 +90,44 @@ async function handler(req: http.IncomingMessage, res: http.ServerResponse): Pro
     return;
   }
 
+  // Web app
+  if (req.method === 'GET' && (pathName === '/' || pathName === '/app' || pathName === '/app/')) {
+    serveStatic(res, path.join(WEB_ROOT, 'index.html'));
+    return;
+  }
+  if (req.method === 'GET' && pathName.startsWith('/app/')) {
+    const rel = pathName.replace(/^\/app\//, '');
+    const file = safeJoin(WEB_ROOT, rel);
+    if (file && serveStatic(res, file)) {
+      return;
+    }
+    json(res, 404, { error: 'asset not found' });
+    return;
+  }
+
+  if (req.method === 'GET' && pathName === '/api') {
+    json(res, 200, {
+      name: 'SignalDesk / AI Wallet Watcher',
+      app: '/',
+      positioning: 'Explain smart-money flow before the narrative forms.',
+      audience: ['traders', 'funds', 'alpha groups'],
+      endpoints: [
+        '/health',
+        '/chains',
+        '/wallets',
+        'POST /wallets',
+        '/alerts',
+        'POST /poll',
+        '/pricing'
+      ],
+      disclaimer: DISCLAIMER
+    });
+    return;
+  }
+
   if (req.method === 'GET' && pathName === '/health') {
     const stale = watcher.isStale();
-    json(res, stale && config.mode !== 'demo' ? 503 : 200, {
+    json(res, 200, {
       ok: !stale || config.mode === 'demo',
       service: 'ai-wallet-watcher',
       mode: config.mode,
@@ -71,6 +141,19 @@ async function handler(req: http.IncomingMessage, res: http.ServerResponse): Pro
       alertsCached: watcher.alerts.length,
       precision: watcher.precisionStats(),
       disclaimer: DISCLAIMER
+    });
+    return;
+  }
+
+  if (req.method === 'GET' && pathName === '/chains') {
+    json(res, 200, {
+      enabled: config.enabledChains,
+      chains: getEnabledChains().map((c) => ({
+        key: c.key,
+        name: c.name,
+        chainId: c.chainId,
+        nativeSymbol: c.nativeSymbol
+      }))
     });
     return;
   }
@@ -105,11 +188,12 @@ async function handler(req: http.IncomingMessage, res: http.ServerResponse): Pro
       entityId: body.entityId,
       labelConfidence: body.labelConfidence || 'unverified',
       evidence: body.evidence || {
-        source: 'api',
+        source: 'web-app',
         lastVerifiedAt: new Date().toISOString().slice(0, 10),
-        notes: 'Created via API — verify before relying on alerts.'
+        notes: 'Added via SignalDesk web app'
       },
-      counterpartyRole: body.counterpartyRole
+      counterpartyRole: body.counterpartyRole,
+      pack: 'user'
     });
     registry.save();
     json(res, 201, { wallet });
@@ -226,39 +310,6 @@ async function handler(req: http.IncomingMessage, res: http.ServerResponse): Pro
     return;
   }
 
-  if (req.method === 'GET' && pathName === '/') {
-    json(res, 200, {
-      name: 'AI Wallet Watcher for Smart Money',
-      positioning: 'Explain smart-money flow before the narrative forms.',
-      audience: ['traders', 'funds', 'alpha groups'],
-      tracks: ['vc', 'market_maker', 'foundation', 'whale', 'team_vesting'],
-      nonGoals: NON_GOALS,
-      plans: SUBSCRIPTION_PLANS.map((p) => ({
-        id: p.id,
-        priceUsdPerMonth: p.priceUsdPerMonth,
-        buyer: p.buyer
-      })),
-      endpoints: [
-        '/health',
-        '/wallets',
-        'POST /wallets',
-        'POST /wallets/override',
-        '/entities',
-        '/alerts',
-        'POST /poll',
-        'POST /feedback',
-        '/labels/review',
-        'POST /labels/review',
-        'POST /labels/audit',
-        '/pricing',
-        '/risks',
-        '/pilot'
-      ],
-      disclaimer: DISCLAIMER
-    });
-    return;
-  }
-
   json(res, 404, { error: 'not found' });
 }
 
@@ -270,7 +321,9 @@ const server = http.createServer((req, res) => {
 
 server.listen(config.port, config.host, () => {
   // eslint-disable-next-line no-console
-  console.log(`AI Wallet Watcher API on http://${config.host}:${config.port}`);
+  console.log(`SignalDesk app + API on http://${config.host}:${config.port}`);
+  // eslint-disable-next-line no-console
+  console.log(`Open http://localhost:${config.port}/ in your browser`);
 });
 
 export { server, watcher, registry };

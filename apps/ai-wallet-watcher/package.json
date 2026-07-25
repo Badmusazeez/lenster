@@ -14,6 +14,7 @@
     "bot": "tsx src/index.ts bot",
     "bot-only": "tsx src/index.ts bot-only",
     "server": "tsx src/server.ts",
+    "app": "WATCHER_MODE=demo tsx src/server.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "tsx --test src/**/*.test.ts",
     "lint": "echo \"No lint config for ai-wallet-watcher yet\""
